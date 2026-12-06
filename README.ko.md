@@ -25,7 +25,7 @@ uv sync
 
 이후 명령은 `uv run masklens ...` 로 실행합니다. 최소 리눅스 이미지에는 `git` 과 `curl` 도 필요합니다.
 
-설치 확인은 `uv run masklens --version` 입니다(`masklens 0.1.4` 출력).
+설치 확인은 `uv run masklens --version` 입니다(`masklens 0.1.5` 출력).
 
 아래 명령은 `examples/tiny-chatml/` 의 **연습용 토크나이저**를 씁니다. `scripts/make_tiny_tokenizer.py` 로 만든 시연용 작은 토크나이저(ChatML 형식, 어휘 400개)이며 실제 모델의 토크나이저가 아니라서 토큰 수가 실제와 다릅니다. 실제 작업에서는 모델의 토크나이저 폴더나 Hub ID 를 넘기세요. 테스트는 아무것도 내려받지 않습니다.
 
@@ -119,7 +119,7 @@ masklens 는 마스크를 계산하고, 절단을 적용한 뒤, 결과를 규�
 | `--mode generation\|parts` | 마스크 출처: `{% generation %}` 블록 또는 구분 문자열 | `--mode parts` |
 | `--instruction-part`, `--response-part` | `parts` 모드의 구분 문자열(`\n` 은 개행으로 바뀜) | `--response-part '<\|im_start\|>assistant\n'` |
 | `--max-length N`, `--truncation keep_start\|keep_end` | 마스크를 판정하기 전에 학습기처럼 자름 | `--max-length 48` |
-| `--field NAME` | 메시지 목록이 든 JSON 키(기본 `messages`) | `--field conversations` |
+| `--field NAME` | 메시지 목록이 든 JSON 키(기본 `messages`), ShareGPT `from`/`value` 메시지도 받음 | `--field conversations` |
 | `--index I` | (`show`) 보여 줄 예시 번호(0부터) | `--index 1` |
 | `--no-color` | (`show`) ANSI 색 없이 학습 토큰을 `[[ ]]` 로만 표시 | `--no-color` |
 | `--limit N` | (`check`) 앞의 N개 예시만 점검 | `--limit 100` |
@@ -127,7 +127,7 @@ masklens 는 마스크를 계산하고, 절단을 적용한 뒤, 결과를 규�
 | `--strict` | 경고도 실패로 처리 | `--strict` |
 | `--lang en\|ko` | 화면 언어 | `--lang ko` |
 
-`TOKENIZER` 는 `AutoTokenizer.from_pretrained` 가 받는 값(폴더 또는 Hub ID), `DATA` 는 한 줄에 `{"messages": [...]}` 하나인 JSONL 파일입니다. 종료 코드(`check`): `0` 문제 없음, `1` 문제 발견, `2` 입력 오류(UTF-8 텍스트가 아닌 파일 포함, UTF-8 로 저장하세요). `show` 는 예시 하나를 보여 줄 뿐이라 문제를 보고해도 `0` 으로 끝나고, 입력 오류일 때만 `2` 입니다.
+`TOKENIZER` 는 `AutoTokenizer.from_pretrained` 가 받는 값(폴더 또는 Hub ID), `DATA` 는 한 줄에 `{"messages": [...]}`(또는 `--field` 로 고른 키) 하나인 JSONL 파일이며, 메시지는 `role`/`content` 또는 ShareGPT `from`/`value` 형식입니다. 종료 코드(`check`): `0` 문제 없음, `1` 문제 발견, `2` 입력 오류(UTF-8 텍스트가 아닌 파일 포함, UTF-8 로 저장하세요). `show` 는 예시 하나를 보여 줄 뿐이라 문제를 보고해도 `0` 으로 끝나고, 입력 오류일 때만 `2` 입니다.
 
 ### 원본 템플릿으로 데이터셋 점검
 ```bash
@@ -295,7 +295,7 @@ uv run masklens check examples/tiny-chatml examples/chat.jsonl --template exampl
 ```json
 {
   "versions": {
-    "masklens": "0.1.4",
+    "masklens": "0.1.5",
     "transformers": "5.24.0",
     "tokenizers": "0.23.3"
   },
@@ -331,6 +331,7 @@ uv run masklens check examples/tiny-chatml examples/chat.jsonl --template exampl
 | `unrecognized arguments: --no-color` | `--no-color` 는 `show` 에만 있음 | `check` 에서는 빼기(색이 없는 출력) |
 | Hub 다운로드 오류, 첫 실행이 느림 | 원격 토크나이저를 받는 중 | 로컬 폴더와 `HF_HUB_OFFLINE=1` 사용, 먼저 `--limit N` 으로 일부만 |
 | 종료 코드 2 | 입력 오류(깨진 JSONL, 없는 파일) | 메시지에 줄 번호가 나옴 |
+| ShareGPT 데이터에서 종료 코드 2 | `from`/`value` 형식은 받지만(`human`/`user`, `gpt`/`assistant`, `system`) `bot` 같은 다른 `from` 값은 받지 않음 | 그 `from` 값을 바꾸고, 필요하면 `--field conversations` 를 넘기기 |
 
 ## 개발·기여
 ```bash

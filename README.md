@@ -27,7 +27,7 @@ Then run commands with `uv run masklens ...`. On a minimal Linux image you also 
 
 The commands below use the **practice tokenizer** in `examples/tiny-chatml/`. It is a tiny tokenizer built by `scripts/make_tiny_tokenizer.py` for demonstration (a ChatML-style vocabulary of 400 entries). It is not the tokenizer of a real model, so token counts differ from a real one. For real work, pass your model's tokenizer folder or Hub ID instead. The tests do not download anything.
 
-Check the install with `uv run masklens --version` (prints `masklens 0.1.4`).
+Check the install with `uv run masklens --version` (prints `masklens 0.1.5`).
 
 ## Quick start
 ```bash
@@ -121,7 +121,7 @@ masklens computes the mask, applies your truncation, and checks the result again
 | `--mode generation\|parts` | Mask source: `{% generation %}` blocks or marker strings | `--mode parts` |
 | `--instruction-part`, `--response-part` | Marker strings for `parts` mode (`\n` is turned into a newline) | `--response-part '<\|im_start\|>assistant\n'` |
 | `--max-length N`, `--truncation keep_start\|keep_end` | Truncate like your trainer before judging the mask | `--max-length 48` |
-| `--field NAME` | JSON key that holds the message list (default `messages`) | `--field conversations` |
+| `--field NAME` | JSON key that holds the message list (default `messages`); ShareGPT `from`/`value` messages are accepted too | `--field conversations` |
 | `--index I` | (`show`) Which example to show, counting from 0 | `--index 1` |
 | `--no-color` | (`show`) No ANSI colors, trained tokens only in `[[ ]]` | `--no-color` |
 | `--limit N` | (`check`) Check only the first N examples | `--limit 100` |
@@ -129,7 +129,7 @@ masklens computes the mask, applies your truncation, and checks the result again
 | `--strict` | Treat warnings as failures | `--strict` |
 | `--lang en\|ko` | Screen language | `--lang ko` |
 
-`TOKENIZER` is anything `AutoTokenizer.from_pretrained` accepts (a folder or a Hub ID). `DATA` is a JSONL file with one `{"messages": [...]}` per line. Exit codes (`check`): `0` no problem, `1` problem found, `2` input error (including a file that is not UTF-8 text; save it as UTF-8). `show` only inspects one example: it exits `0` even when it reports problems, and `2` on input errors.
+`TOKENIZER` is anything `AutoTokenizer.from_pretrained` accepts (a folder or a Hub ID). `DATA` is a JSONL file with one `{"messages": [...]}` per line (or the key given by `--field`); each message is `role`/`content` or ShareGPT `from`/`value`. Exit codes (`check`): `0` no problem, `1` problem found, `2` input error (including a file that is not UTF-8 text; save it as UTF-8). `show` only inspects one example: it exits `0` even when it reports problems, and `2` on input errors.
 
 ### Check a dataset with the original template
 ```bash
@@ -297,7 +297,7 @@ uv run masklens check examples/tiny-chatml examples/chat.jsonl --template exampl
 ```json
 {
   "versions": {
-    "masklens": "0.1.4",
+    "masklens": "0.1.5",
     "transformers": "5.24.0",
     "tokenizers": "0.23.3"
   },
@@ -333,6 +333,7 @@ It does not rewrite templates, and it handles chat messages only (no tool-call o
 | `unrecognized arguments: --no-color` | `--no-color` exists only for `show` | Drop it for `check` (its output has no colors to turn off) |
 | Hub download errors or slow first run | Remote tokenizer being fetched | Use a local folder and `HF_HUB_OFFLINE=1`; try `--limit N` first |
 | Exit code 2 | Input error (bad JSONL, missing file) | The message names the line number |
+| Exit code 2 on ShareGPT data | Messages use `from`/`value`; ShareGPT is accepted (`human`/`user`, `gpt`/`assistant`, `system`) but another `from` value such as `bot` is not | Rename that `from` value, and pass `--field conversations` if needed |
 
 ## Development
 ```bash
