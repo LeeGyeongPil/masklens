@@ -30,17 +30,43 @@ class Example:
     messages: list[dict[str, str]] = field(default_factory=list)
 
 
+# ShareGPT "from" values and the chat roles they stand for.
+_SHAREGPT_ROLES = {
+    "human": "user",
+    "user": "user",
+    "gpt": "assistant",
+    "assistant": "assistant",
+    "system": "system",
+}
+
+
+def _normalize_message(message: Any) -> dict[str, str] | None:
+    """Return a ``{"role", "content"}`` dict, or None when the message has a bad shape.
+
+    ``role``/``content`` wins; ShareGPT ``from``/``value`` is read only when ``role`` is absent.
+    """
+    if not isinstance(message, dict):
+        return None
+    if "role" not in message and "from" in message:
+        sender, text = message.get("from"), message.get("value")
+        if isinstance(sender, str) and isinstance(text, str) and sender in _SHAREGPT_ROLES:
+            return {"role": _SHAREGPT_ROLES[sender], "content": text}
+        return None
+    if isinstance(message.get("role"), str) and isinstance(message.get("content"), str):
+        return {"role": message["role"], "content": message["content"]}
+    return None
+
+
 def _check_messages(path: str, line: int, field_name: str, value: Any) -> list[dict[str, str]]:
     if not isinstance(value, list) or not value:
         raise InputError("err.shape_not_list", path=path, line=line, field=field_name)
+    result: list[dict[str, str]] = []
     for n, message in enumerate(value, start=1):
-        if (
-            not isinstance(message, dict)
-            or not isinstance(message.get("role"), str)
-            or not isinstance(message.get("content"), str)
-        ):
+        normalized = _normalize_message(message)
+        if normalized is None:
             raise InputError("err.shape_bad_message", path=path, line=line, n=n)
-    return [{"role": m["role"], "content": m["content"]} for m in value]
+        result.append(normalized)
+    return result
 
 
 def load_examples(path: str | Path, field_name: str = "messages", limit: int | None = None) -> list[Example]:
