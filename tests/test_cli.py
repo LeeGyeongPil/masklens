@@ -122,3 +122,33 @@ def test_example_without_assistant_explained(capsys, tmp_path):
     f.write_text('{"messages":[{"role":"user","content":"hi"}]}\n', encoding="utf-8")
     main(["check", str(TOKENIZER_DIR), str(f), "--template", str(TRAINING), "--lang", "en"])
     assert "no assistant message" in capsys.readouterr().out
+
+
+def test_sharegpt_from_value_is_read(capsys, tmp_path):
+    f = tmp_path / "s.jsonl"
+    f.write_text(
+        '{"conversations":[{"from":"system","value":"Be brief."},{"from":"human","value":"hi"},'
+        '{"from":"gpt","value":"yo"}]}\n',
+        encoding="utf-8",
+    )
+    code = main(["check", str(TOKENIZER_DIR), str(f), "--field", "conversations", "--template", str(TRAINING), "--json"])
+    report = json.loads(capsys.readouterr().out)
+    assert code in (0, 1)
+    assert report["examples"] == 1
+
+
+def test_sharegpt_unknown_from_exits_2(capsys, tmp_path):
+    f = tmp_path / "s.jsonl"
+    f.write_text('{"conversations":[{"from":"bot","value":"yo"}]}\n', encoding="utf-8")
+    code = main(["check", str(TOKENIZER_DIR), str(f), "--field", "conversations", "--lang", "en"])
+    assert code == 2
+    assert "s.jsonl:1" in capsys.readouterr().err
+
+
+def test_role_wins_over_from():
+    from masklens.loader import _check_messages
+
+    got = _check_messages("p", 1, "m", [{"role": "user", "content": "a", "from": "gpt", "value": "b"}])
+    assert got == [{"role": "user", "content": "a"}]
+    got = _check_messages("p", 1, "m", [{"from": "human", "value": "a"}, {"from": "gpt", "value": "b"}])
+    assert got == [{"role": "user", "content": "a"}, {"role": "assistant", "content": "b"}]
